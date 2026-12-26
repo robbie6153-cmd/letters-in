@@ -172,7 +172,7 @@ function startLeaderboard() {
       displayedPeriod = period;
       renderScores(
         botsSection,
-        "Bot scores to beat",
+        "Today's Leaderboard",
         getBotScores(daySeed, period),
         "",
         false
