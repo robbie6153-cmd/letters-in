@@ -12,69 +12,55 @@ import {
   doc,
   setDoc,
   getDoc,
-  addDoc,
-  collection,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
-let currentUser = null;
-let currentUsername = null;
 
-// 🔐 Auth state listener
+window.auth = auth;
+
 onAuthStateChanged(auth, async (user) => {
-  currentUser = user;
   window.robTechCurrentUser = user;
 
   const loginBtn = document.getElementById("loginBtn");
   const loggedInBox = document.getElementById("loggedInBox");
   const gameLoggedInBox = document.getElementById("gameLoggedInBox");
+  let username = null;
 
   if (user) {
-    const userRef = doc(db, "users", user.uid);
-    const userSnap = await getDoc(userRef);
+    username = user.email;
 
-    if (userSnap.exists()) {
-      currentUsername = userSnap.data().username || user.email;
-    } else {
-      currentUsername = user.email;
+    try {
+      const userSnap = await getDoc(doc(db, "users", user.uid));
+      username = userSnap.data()?.username || user.email;
+    } catch (error) {
+      console.error("Could not load username:", error);
     }
 
-    window.robTechUsername = currentUsername;
+    if (auth.currentUser?.uid !== user.uid) return;
+  }
 
-    // Show signed-in text
-    if (loggedInBox) {
-      loggedInBox.textContent = `Signed in as ${currentUsername}`;
-    }
+  window.robTechUsername = username;
 
-    if (gameLoggedInBox) {
-      gameLoggedInBox.textContent = `Signed in as ${currentUsername}`;
-    }
+  if (loggedInBox) {
+    loggedInBox.textContent = username ? `Signed in as ${username}` : "";
+  }
 
-    // Hide login/create account link
-    if (loginBtn) {
-      loginBtn.style.display = "none";
-    }
+  if (gameLoggedInBox) {
+    gameLoggedInBox.textContent = username ? `Signed in as ${username}` : "";
+  }
 
-  } else {
-    currentUsername = null;
-    window.robTechUsername = null;
-
-    // Clear signed-in text
-    if (loggedInBox) {
-      loggedInBox.textContent = "";
-    }
-
-    if (gameLoggedInBox) {
-      gameLoggedInBox.textContent = "";
-    }
-
-    // Show login/create account link
-    if (loginBtn) {
-      loginBtn.style.display = "block";
-    }
+  if (loginBtn) {
+    loginBtn.style.display = user ? "none" : "block";
   }
 });
 
-// 🆕 Sign up
+function returnToGame() {
+  const pendingScore = localStorage.getItem("pendingLettersInScore");
+
+  window.location.href = pendingScore !== null
+    ? "index.html?submitPendingScore=true"
+    : "index.html";
+}
+
 window.signUp = async function () {
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
@@ -86,27 +72,21 @@ window.signUp = async function () {
   }
 
   try {
-    const result = await createUserWithEmailAndPassword(auth, email, password);
-    const user = result.user;
+    const { user } = await createUserWithEmailAndPassword(auth, email, password);
 
     await setDoc(doc(db, "users", user.uid), {
-      email: email,
-      username: username,
+      email,
+      username,
       createdAt: serverTimestamp()
     });
 
     alert("Account created. You are now logged in.");
-  if (localStorage.getItem("pendingLettersInScore")) {
-  window.location.href = "index.html?submitPendingScore=true";
-} else {
-  window.location.href = "index.html";
-}
+    returnToGame();
   } catch (error) {
     alert(error.message);
   }
 };
 
-// 🔐 Log in
 window.logIn = async function () {
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
@@ -119,17 +99,12 @@ window.logIn = async function () {
   try {
     await signInWithEmailAndPassword(auth, email, password);
     alert("Logged in.");
-  if (localStorage.getItem("pendingLettersInScore")) {
-  window.location.href = "index.html?submitPendingScore=true";
-} else {
-  window.location.href = "index.html";
-}
+    returnToGame();
   } catch (error) {
     alert(error.message);
   }
 };
 
-// 🔁 Reset password
 window.forgotPassword = async function () {
   const email = document.getElementById("email").value.trim();
 
@@ -146,40 +121,32 @@ window.forgotPassword = async function () {
   }
 };
 
-// 🚪 Log out
 window.logOut = async function () {
   await signOut(auth);
   alert("Logged out.");
 };
 
-// 📅 Daily ID
 function getTodayId() {
   const today = new Date();
-  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${today.getFullYear()}-${month}-${day}`;
 }
 
-// 🏆 Submit score (daily leaderboard)
 window.submitRobTechScore = async function (score) {
-  if (!auth.currentUser) {
-    alert("You need to create an account or log in to submit your score.");
-    return;
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error("Please log in to submit your score.");
   }
 
-  const uid = auth.currentUser.uid;
+  const uid = user.uid;
   const todayId = getTodayId();
+  const userSnap = await getDoc(doc(db, "users", uid));
+  const username = userSnap.data()?.username || "Player";
 
-  try {
-    // 🔍 Always fetch latest username from Firestore
-    const userSnap = await getDoc(doc(db, "users", uid));
-
-    let username = "Player";
-
-    if (userSnap.exists()) {
-      username = userSnap.data().username || "Player";
-    }
-
-await setDoc(
-  doc(
+  const scoreRef = doc(
     db,
     "leaderboards",
     "letters-in",
@@ -187,20 +154,14 @@ await setDoc(
     todayId,
     "scores",
     uid
-  ),
-  {
-    uid: uid,
-    username: username,
-    score: score,
+  );
+
+  await setDoc(scoreRef, {
+    uid,
+    username,
+    score,
     game: "letters-in",
     day: todayId,
     submittedAt: serverTimestamp()
-  }
-);
-
-    alert("Score submitted to today's leaderboard!");
-    window.location.href = "leaderboard.html";
-  } catch (error) {
-    alert(error.message);
-  }
+  });
 };

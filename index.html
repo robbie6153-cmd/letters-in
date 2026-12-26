@@ -5,7 +5,9 @@
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-GFMC9780RY"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
+    function gtag() {
+      dataLayer.push(arguments);
+    }
     gtag('js', new Date());
     gtag('config', 'G-GFMC9780RY');
   </script>
@@ -13,18 +15,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Letters In – Free Daily Word Game</title>
-
   <meta name="description" content="Play Letters In, a free daily word game. Find as many words as you can from 9 letters in 200 seconds. New puzzle every day!">
 
   <link rel="stylesheet" href="style.css">
 
   <script>
-    function showGameScreen() {
+    function showGameScreen(startNewGame = true) {
       document.getElementById("home-screen").style.display = "none";
       document.getElementById("home-content").style.display = "none";
       document.getElementById("game").style.display = "block";
 
-      if (typeof startGame === "function") {
+      if (startNewGame && typeof startGame === "function") {
         startGame();
       }
     }
@@ -33,119 +34,129 @@
 
 <body>
 
-<!-- HOME IMAGE -->
-<div id="home-screen">
-  <div class="home-container">
-    <img src="homepage.jpg" alt="Letters In Home">
+  <!-- HOME IMAGE -->
+  <div id="home-screen">
+    <div class="home-container">
+      <img src="homepage.jpg" alt="Letters In Home">
 
-    <a href="index.html" class="hotspot home-link"></a>
-    <a href="leaderboard.html" class="hotspot leaderboard-link"></a>
-    <a href="privacy.html" class="hotspot privacy-link"></a>
-    <a href="terms.html" class="hotspot terms-link"></a>
-    <a href="about.html" class="hotspot about-link"></a>
-    <a href="settings.html" class="hotspot settings-link"></a>
-    <a href="profile.html" class="hotspot profile-link"></a>
+      <a href="index.html" class="hotspot home-link"></a>
+      <a href="leaderboard.html" class="hotspot leaderboard-link"></a>
+      <a href="privacy.html" class="hotspot privacy-link"></a>
+      <a href="terms.html" class="hotspot terms-link"></a>
+      <a href="about.html" class="hotspot about-link"></a>
+      <a href="settings.html" class="hotspot settings-link"></a>
+      <a href="profile.html" class="hotspot profile-link"></a>
 
-    <div class="play-button" onclick="showGameScreen()"></div>
+      <div class="play-button" onclick="showGameScreen()"></div>
 
-    <a href="account.html" id="loginBtn" class="account-link">Log in / Create Account</a>
-    <a href="contact.html" class="hotspot contact-link"></a>
-    <div id="loggedInBox" class="logged-in-box"></div>
+      <a href="account.html" id="loginBtn" class="account-link">Log in / Create Account</a>
+      <a href="contact.html" class="hotspot contact-link"></a>
+      <div id="loggedInBox" class="logged-in-box"></div>
+    </div>
   </div>
-</div>
 
-<!-- HOME CONTENT -->
-<div id="home-content">
+  <!-- HOME CONTENT -->
+  <div id="home-content">
+    <div class="seo-text">
+      <h1>Letters In</h1>
+      <h2 class="subheading">Free Daily Word Game</h2>
 
-  <div class="seo-text">
+      <p>
+        Play Letters In, a free daily word puzzle game. Find as many words as possible from 9 letters before time runs out.
+        Perfect for fans of Wordle, anagrams, and brain training games.
+      </p>
+    </div>
+
+    <section class="info-section">
+      <h2>How to Play Letters In</h2>
+
+      <p>
+        Letters In is a free daily word game. Each day, players are given 9 letters and must make as many valid words as possible before the timer runs out.
+      </p>
+      <p>
+        Words must be at least 3 letters long. You will score a point for each word, 2 points for a six letter word, 3 points for a seven letter word, 4 points for an eight letter word and 5 points for a nine letter word.
+      </p>
+      <p>
+        The game resets daily at midnight GMT, giving all players the same challenge each day.
+      </p>
+    </section>
+
+    <section class="info-section">
+      <h2>More Games from RobTechUK</h2>
+
+      <p><strong>For more word games by RobTechUK, try the following:</strong></p>
+
+      <p>
+        <strong>Word Shuffle:</strong><br>
+        Arrange the letters in the grid to find words. Score for combos and chain bonus.<br>
+        <a href="https://wordshuffle.co.uk" target="_blank">Play Word Shuffle</a>
+      </p>
+
+      <p>
+        <strong>Word Steps:</strong><br>
+        Change one letter at a time to make as many words as you can in one minute, as the words get longer, but the points get bigger.<br>
+        <a href="https://wordsteps.co.uk" target="_blank">Play Word Steps</a>
+      </p>
+
+      <p>
+        <strong>Word Scramble:</strong><br>
+        Solve the ever increasingly longer anagrams before the timer runs out.<br>
+        <a href="https://wordscramble.co.uk" target="_blank">Play Word Scramble</a>
+      </p>
+
+      <p>
+        <strong>Letters Drop:</strong><br>
+        In this Tetris inspired word game, arrange the letters in a grid to create words. More points for longer words.<br>
+        <a href="https://lettersdrop.co.uk" target="_blank">Play Letters Drop</a>
+      </p>
+
+      <p>
+        <a href="https://robtech.uk" target="_blank"><strong>RobTech.uk</strong></a>
+      </p>
+
+      <p class="brain-quote">
+        Research suggests that just 10–15 minutes a day of word and brain training games can help improve memory, attention, and mental speed.
+      </p>
+    </section>
+  </div>
+
+  <!-- GAME -->
+  <div id="game" style="display:none;">
     <h1>Letters In</h1>
-    <h2 class="subheading">Free Daily Word Game</h2>
+    <div id="gameLoggedInBox" class="game-logged-in-box"></div>
 
-    <p>
-      Play Letters In, a free daily word puzzle game. Find as many words as possible from 9 letters before time runs out.
-      Perfect for fans of Wordle, anagrams, and brain training games.
-    </p>
+    <div id="letters"></div>
+
+    <div id="infoBar">
+      <div>Time: <span id="time">200</span></div>
+      <div>Score: <span id="score">0</span></div>
+    </div>
+
+    <div class="input-row">
+      <input type="text" id="wordInput" placeholder="Type a word..." autocomplete="off">
+      <button id="submitBtn">Submit Word</button>
+    </div>
+
+    <div id="message"></div>
+    <div id="finalScore"></div>
   </div>
 
-  <section class="info-section">
-    <h2>How to Play Letters In</h2>
-    <p>
-      Letters In is a free daily word game. Each day, players are given 9 letters and must make as many valid words as possible before the timer runs out.
-    </p>
-    <p>
-      Words must be at least 3 letters long. You will score a point for each word, 2 points for a six letter word, 3 points for a seven letter word, 4 points for an eight letter word and 5 points for a nine letter word.
-    </p>
-    <p>
-      The game resets daily at midnight GMT, giving all players the same challenge each day.
-    </p>
-  </section>
+  <script src="dictionary.js"></script>
+  <script src="game.js?v=12346"></script>
+  <script type="module" src="auth.js?v=2"></script>
 
-  <section class="info-section">
-    <h2>More Games from RobTechUK</h2>
+  <script>
+    window.addEventListener("load", () => {
+      const params = new URLSearchParams(window.location.search);
 
-    <p><strong>For more word games by RobTechUK, try the following:</strong></p>
-
-    <p>
-      <strong>Word Shuffle:</strong><br>
-      Arrange the letters in the grid to find words. Score for combos and chain bonus.<br>
-      <a href="https://wordshuffle.co.uk" target="_blank">Play Word Shuffle</a>
-    </p>
-
-    <p>
-      <strong>Word Steps:</strong><br>
-      Change one letter at a time to make as many words as you can in one minute, as the words get longer, but the points get bigger.<br>
-      <a href="https://wordsteps.co.uk" target="_blank">Play Word Steps</a>
-    </p>
-
-    <p>
-      <strong>Word Scramble:</strong><br>
-      Solve the ever increasingly longer anagrams before the timer runs out.<br>
-      <a href="https://wordscramble.co.uk" target="_blank">Play Word Scramble</a>
-    </p>
-
-    <p>
-      <strong>Letters Drop:</strong><br>
-      In this Tetris inspired word game, arrange the letter tiles as they fall to create words. More points for longer words.<br>
-      <a href="https://lettersdrop.co.uk" target="_blank">Play Letters Drop</a>
-    </p>
-
-    <p>
-      <a href="https://robtech.uk" target="_blank"><strong>RobTech.uk</strong></a>
-    </p>
-
-    <p class="brain-quote">
-      Research suggests that just 10–15 minutes a day of word and brain training games can help improve memory, attention, and mental speed.
-    </p>
-  </section>
-
-</div>
-
-<!-- GAME -->
-<div id="game" style="display:none;">
-  <h1>Letters In</h1>
-  <div id="gameLoggedInBox" class="game-logged-in-box"></div>
-
-  <div id="letters"></div>
-
-  <div id="infoBar">
-    <div>Time: <span id="time">200</span></div>
-    <div>Score: <span id="score">0</span></div>
-  </div>
-
-  <div class="input-row">
-    <input type="text" id="wordInput" placeholder="Type a word..." autocomplete="off">
-    <button id="submitBtn">Submit Word</button>
-  </div>
-
-  <div id="message"></div>
-  <div id="finalScore"></div>
-</div>
-
-<script src="dictionary.js"></script>
-<script src="game.js?v=12345"></script>
-
-<!-- Auth only -->
-<script type="module" src="auth.js"></script>
+      if (
+        params.get("submitPendingScore") === "true" &&
+        document.getElementById("scoreSaveStatus")
+      ) {
+        showGameScreen(false);
+      }
+    });
+  </script>
 
 </body>
 </html>

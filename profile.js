@@ -41,7 +41,7 @@ onAuthStateChanged(auth, async (user) => {
       usernameEl.textContent = user.email.split("@")[0];
     }
 
-    const statsRef = doc(db, "users", user.uid, "stats", "LettersIn");
+   const statsRef = doc(db, "users", user.uid, "stats", "lettersIn");
     const statsSnap = await getDoc(statsRef);
 
     if (statsSnap.exists()) {
@@ -76,7 +76,7 @@ window.confirmDeleteAccount = async function () {
 
     await deleteUser(user);
 
-    await deleteDoc(doc(db, "users", uid, "stats", "LettersIn"));
+    await deleteDoc(doc(db, "users", uid, "stats", "lettersIn"));
     await deleteDoc(doc(db, "users", uid));
 
     alert("Your account has been deleted.");

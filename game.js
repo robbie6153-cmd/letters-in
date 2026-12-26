@@ -5,6 +5,10 @@ let currentWord = "";
 let shuffledLetters = [];
 let timerInterval;
 let gameStarted = false;
+let scoreSaveInProgress = false;
+let scoreSaved = false;
+
+const pendingScoreKey = "pendingLettersInScore";
 
 const lettersEl = document.getElementById("letters");
 const timeEl = document.getElementById("time");
@@ -17,16 +21,20 @@ const loggedInBox = document.getElementById("loggedInBox");
 const gameLoggedInBox = document.getElementById("gameLoggedInBox");
 
 function getDictionaryArray() {
-  if (typeof dictionary !== "undefined" && Array.isArray(dictionary)) return dictionary;
-  if (typeof words !== "undefined" && Array.isArray(words)) return words;
+  if (typeof dictionary !== "undefined" && Array.isArray(dictionary)) {
+    return dictionary;
+  }
+  if (typeof words !== "undefined" && Array.isArray(words)) {
+    return words;
+  }
   return null;
 }
 
 function getDailySeed() {
   const today = new Date();
-  return Number(
-    `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, "0")}${String(today.getDate()).padStart(2, "0")}`
-  );
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return Number(`${today.getFullYear()}${month}${day}`);
 }
 
 function shuffleArray(arr, seed) {
@@ -70,13 +78,14 @@ function pickDailyWord() {
 }
 
 function renderLetters() {
-  lettersEl.innerHTML = "";
-  shuffledLetters.forEach(letter => {
+  lettersEl.replaceChildren();
+
+  for (const letter of shuffledLetters) {
     const tile = document.createElement("div");
     tile.className = "tile";
     tile.textContent = letter;
-    lettersEl.appendChild(tile);
-  });
+    lettersEl.append(tile);
+  }
 }
 
 function canMakeWordFromLetters(word, letters) {
@@ -94,11 +103,8 @@ function canMakeWordFromLetters(word, letters) {
 function calculatePoints(word) {
   const len = word.length;
   if (len < 3) return 0;
-  if (len >= 3 && len <= 5) return 1;
-  if (len === 6) return 2;
-  if (len === 7) return 3;
-  if (len === 8) return 4;
-  if (len === 9) return 5;
+  if (len <= 5) return 1;
+  if (len <= 9) return len - 4;
   return 0;
 }
 
@@ -140,39 +146,22 @@ function submitWord() {
   inputEl.value = "";
 }
 
-function submitScore() {
-  const user = window.robTechCurrentUser || window.auth?.currentUser;
-
-  if (!user) {
-    localStorage.setItem("pendingLettersInScore", score);
-    showAccountOptions();
-    return;
-  }
-
-  if (typeof window.submitRobTechScore === "function") {
-    window.submitRobTechScore(score);
-    updateLettersInStats(score);
-  } else {
-    alert("Score system not ready. Please try again.");
-  }
+function setScoreStatus(message) {
+  document.getElementById("scoreSaveStatus").textContent = message;
 }
 
+function updateScoreButtons() {
+  document.getElementById("finalSubmitScoreBtn").disabled =
+    scoreSaveInProgress || scoreSaved;
+
+  document.getElementById("viewLeaderboardBtn").disabled =
+    scoreSaveInProgress;
+}
 
 function goToLeaderboard() {
-  window.location.href = "leaderboard.html";
-}
-function showAccountOptions() {
-  if (document.getElementById("accountRequiredBox")) return;
-
-  finalScoreEl.innerHTML += `
-    <div id="accountRequiredBox" style="margin-top:15px;">
-      <p>You need to create an account or log in to submit your score.</p>
-
-      <button onclick="showCreateAccount()">Create account</button>
-      <button onclick="showLogin()">Already have account</button>
-      <button onclick="goHome()">Home</button>
-    </div>
-  `;
+  if (!scoreSaveInProgress) {
+    window.location.href = "leaderboard.html";
+  }
 }
 
 function showCreateAccount() {
@@ -183,38 +172,139 @@ function showLogin() {
   window.location.href = "account.html";
 }
 
-
 function goHome() {
   window.location.href = "index.html";
+}
+
+function showScorePanel(finalScore, heading, onSubmit) {
+  finalScoreEl.innerHTML = `
+    <p id="finalScoreSummary"></p>
+    <div class="end-buttons">
+      <button id="finalSubmitScoreBtn" class="submit-score-btn" type="button">
+        Submit Score
+      </button>
+      <button id="viewLeaderboardBtn" class="leaderboard-btn" type="button">
+        View Leaderboard
+      </button>
+    </div>
+    <p id="scoreSaveStatus" role="status"></p>
+  `;
+
+  document.getElementById("finalScoreSummary").textContent =
+    `${heading} Your score was ${finalScore}.`;
+
+  document.getElementById("finalSubmitScoreBtn")
+    .addEventListener("click", onSubmit);
+
+  document.getElementById("viewLeaderboardBtn")
+    .addEventListener("click", goToLeaderboard);
+
+  updateScoreButtons();
+}
+
+async function saveScore(finalScore, pendingScore = null) {
+  if (scoreSaveInProgress || scoreSaved) return;
+
+  scoreSaveInProgress = true;
+  updateScoreButtons();
+  setScoreStatus("Saving your score…");
+
+  try {
+    const auth = window.auth;
+
+    if (typeof auth?.authStateReady === "function") {
+      await auth.authStateReady();
+    }
+
+    const user = auth ? auth.currentUser : window.robTechCurrentUser;
+
+    if (!user) {
+      localStorage.setItem(pendingScoreKey, String(finalScore));
+      setScoreStatus("Score saved on this device. Opening the account page…");
+      showCreateAccount();
+      return;
+    }
+
+    if (typeof window.submitRobTechScore !== "function") {
+      throw new Error("The leaderboard score writer is not ready.");
+    }
+
+    const saveResult = window.submitRobTechScore(finalScore);
+
+    if (typeof saveResult?.then !== "function") {
+      throw new Error("The leaderboard score writer did not confirm the save.");
+    }
+
+    const result = await saveResult;
+
+    if (result === false || result?.success === false) {
+      throw new Error(result?.message || "The leaderboard rejected the score.");
+    }
+
+    scoreSaved = true;
+    setScoreStatus(`Score saved to the leaderboard: ${finalScore}.`);
+
+    if (pendingScore !== null) {
+      try {
+        if (localStorage.getItem(pendingScoreKey) === pendingScore) {
+          localStorage.removeItem(pendingScoreKey);
+        }
+
+        const url = new URL(window.location.href);
+        url.searchParams.delete("submitPendingScore");
+        window.history.replaceState(window.history.state, "", url);
+      } catch (error) {
+        console.error("Could not clear the pending score:", error);
+      }
+    }
+
+    try {
+      await updateLettersInStats(finalScore);
+    } catch (error) {
+      console.error("Leaderboard score saved, but profile stats failed:", error);
+    }
+  } catch (error) {
+    console.error("Leaderboard submission failed:", error);
+    const detail = error?.message || "Unknown error.";
+    setScoreStatus(`Couldn’t confirm your leaderboard score. ${detail} You can try again.`);
+  } finally {
+    scoreSaveInProgress = false;
+    updateScoreButtons();
+  }
+}
+
+function submitScore() {
+  if (timeLeft > 0) return;
+  return saveScore(score);
 }
 
 function updateLoginDisplay() {
   const username = window.robTechUsername;
 
-  if (username) {
-    if (loggedInBox) {
-      loggedInBox.innerHTML = `Logged in as<br><strong>${username}</strong>`;
+  if (loggedInBox) {
+    loggedInBox.replaceChildren();
+    if (username) {
+      const name = document.createElement("strong");
+      name.textContent = username;
+      loggedInBox.append("Logged in as", document.createElement("br"), name);
     }
+  }
 
-    if (gameLoggedInBox) {
-      gameLoggedInBox.innerHTML = `Logged in as <strong>${username}</strong>`;
-    }
-  } else {
-    if (loggedInBox) {
-      loggedInBox.innerHTML = "";
-    }
-
-    if (gameLoggedInBox) {
-      gameLoggedInBox.innerHTML = "";
+  if (gameLoggedInBox) {
+    gameLoggedInBox.replaceChildren();
+    if (username) {
+      const name = document.createElement("strong");
+      name.textContent = username;
+      gameLoggedInBox.append("Logged in as ", name);
     }
   }
 }
 
-setInterval(updateLoginDisplay, 500);
 function startGame() {
-  if (gameStarted) return;
-  gameStarted = true;
+  if (gameStarted || scoreSaveInProgress) return;
 
+  gameStarted = true;
+  scoreSaved = false;
   currentWord = pickDailyWord();
   shuffledLetters = shuffleArray(currentWord.split(""), getDailySeed());
   renderLetters();
@@ -232,22 +322,16 @@ function startGame() {
     }
   }, 1000);
 }
+
 function endGame() {
   clearInterval(timerInterval);
-
   inputEl.disabled = true;
   submitBtn.disabled = true;
   messageEl.textContent = "";
 
-  finalScoreEl.innerHTML = `
-    <p>Game's up. Your score was ${score}. Come back tomorrow for a new game.</p>
-
-    <div class="end-buttons">
-      <button onclick="submitScore()" id="finalSubmitScoreBtn" class="submit-score-btn">Submit Score</button>
-      <button onclick="goToLeaderboard()" class="leaderboard-btn">View Leaderboard</button>
-    </div>
-  `;
+  showScorePanel(score, "Game’s up.", submitScore);
 }
+
 async function updateLettersInStats(finalScore) {
   const user = window.auth?.currentUser;
   const db = window.db;
@@ -265,37 +349,19 @@ async function updateLettersInStats(finalScore) {
 
   const statsRef = window.doc(db, "users", user.uid, "stats", "lettersIn");
   const statsSnap = await window.getDoc(statsRef);
+  const stats = statsSnap.exists() ? statsSnap.data() : {};
 
-  let stats = {
-    timesPlayed: 0,
-    highestScore: 0,
-    totalScore: 0,
-    averageScore: 0,
-    longestStreak: 0,
-    currentStreak: 0,
-    lastPlayedDate: null
-  };
-
-  if (statsSnap.exists()) {
-    stats = {
-      ...stats,
-      ...statsSnap.data()
-    };
-  }
-
-  let currentStreak = stats.currentStreak || 0;
+  let currentStreak = 1;
 
   if (stats.lastPlayedDate === today) {
     currentStreak = stats.currentStreak || 1;
   } else if (stats.lastPlayedDate === yesterday) {
-    currentStreak += 1;
-  } else {
-    currentStreak = 1;
+    currentStreak = (stats.currentStreak || 0) + 1;
   }
 
   const timesPlayed = (stats.timesPlayed || 0) + 1;
-  const totalScore = (stats.totalScore || 0) + Number(finalScore || 0);
-  const highestScore = Math.max(stats.highestScore || 0, Number(finalScore || 0));
+  const totalScore = (stats.totalScore || 0) + finalScore;
+  const highestScore = Math.max(stats.highestScore || 0, finalScore);
   const averageScore = Math.round(totalScore / timesPlayed);
   const longestStreak = Math.max(stats.longestStreak || 0, currentStreak);
 
@@ -311,10 +377,11 @@ async function updateLettersInStats(finalScore) {
 
   console.log("Stats saved");
 }
+
 submitBtn.addEventListener("click", submitWord);
 
-inputEl.addEventListener("keydown", function (e) {
-  if (e.key === "Enter") {
+inputEl.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
     submitWord();
   }
 });
@@ -325,26 +392,30 @@ window.showLogin = showLogin;
 window.goHome = goHome;
 window.startGame = startGame;
 window.goToLeaderboard = goToLeaderboard;
+
+updateLoginDisplay();
+setInterval(updateLoginDisplay, 500);
+
 window.addEventListener("load", () => {
   const params = new URLSearchParams(window.location.search);
-  const shouldSubmitPendingScore = params.get("submitPendingScore");
+  if (params.get("submitPendingScore") !== "true") return;
 
-  if (shouldSubmitPendingScore === "true") {
-    const pendingScore = localStorage.getItem("pendingLettersInScore");
+  let pendingScore;
 
-    if (pendingScore !== null) {
-      const scoreNumber = Number(pendingScore);
-setTimeout(() => {
-  if (typeof window.submitRobTechScore === "function") {
-    window.submitRobTechScore(scoreNumber);
-    updateLettersInStats(scoreNumber);
-
-    localStorage.removeItem("pendingLettersInScore"); // ✅ MOVE HERE
-
-  } else {
-    alert("Score system not ready. Please try again.");
+  try {
+    pendingScore = localStorage.getItem(pendingScoreKey);
+  } catch (error) {
+    console.error("Could not read the pending score:", error);
+    return;
   }
-}, 1000);
-    }
-  }
+
+  if (pendingScore === null || !/^\d+$/.test(pendingScore)) return;
+
+  const finalScore = Number(pendingScore);
+  if (!Number.isSafeInteger(finalScore)) return;
+
+  const submitPendingScore = () => saveScore(finalScore, pendingScore);
+
+  showScorePanel(finalScore, "You have a score waiting to be submitted.", submitPendingScore);
+  void submitPendingScore();
 });
